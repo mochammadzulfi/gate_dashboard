@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Smart Gate Monitoring</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+      body {
+        background: #f4f6f9;
+      }
+      
+      .card-title {
+        font-size: 14px;
+        color: #666;
+      }
+      
+      .metric {
+        font-size: 32px;
+        font-weight: bold;
+      }
+      
+      .status-open {
+        color: green;
+      }
+      
+      .status-close {
+        color: red;
+      }
+      
+      .scan-box {
+        max-height: 350px;
+        overflow-y: auto;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container mt-5">
+      <h3 class="mb-4">Smart Gate Monitoring Dashboard</h3>
+
+      <div class="row">
+        <div class="col-md-4">
+          <div class="card shadow">
+            <div class="card-body text-center">
+              <div class="card-title">Gate Status</div>
+
+              <div class="metric status-open">{{ gate_status }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-4">
+          <div class="card shadow">
+            <div class="card-body text-center">
+              <div class="card-title">Scan Today</div>
+
+              <div class="metric" id="scanToday">{{ scan_today }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-4">
+          <div class="card shadow">
+            <div class="card-body text-center">
+              <div class="card-title">Invalid Scan</div>
+
+              <div class="metric text-danger" id="invalidScan">{{ invalid_scan }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <hr class="my-4" />
+
+      <div class="row mt-4">
+        <!-- Chart -->
+        <div class="col-md-8">
+          <h5>Scan Activity</h5>
+
+          <canvas id="scanChart"></canvas>
+        </div>
+
+        <!-- Recent Scans -->
+        <div class="col-md-4">
+          <h5>Recent Scans</h5>
+
+          <div class="scan-box">
+            <table class="table table-striped table-sm">
+              <thead>
+                <tr>
+                  <th>Serial</th>
+                  <th>Status</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+
+              <tbody id="scanTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      async function loadScans() {
+        const response = await fetch('/api/latest-scans/')
+      
+        const data = await response.json()
+      
+        let html = ''
+      
+        data.forEach((scan) => {
+          let badge = scan.status == 'VALID' ? '<span class="badge bg-success">VALID</span>' : '<span class="badge bg-danger">INVALID</span>'
+      
+          html += `
+                          <tr>
+                              <td>${scan.serial}</td>
+                              <td>${badge}</td>
+                              <td>${scan.time}</td>
+                          </tr>
+                          `
+        })
+      
+        document.getElementById('scanTable').innerHTML = html
+      }
+      
+      setInterval(loadScans, 2000)
+      
+      loadScans()
+      
+      const ctx = document.getElementById('scanChart')
+      
+      let chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            {
+              label: 'Scan Activity',
+              data: [],
+              borderWidth: 2
+            }
+          ]
+        }
+      })
+      
+      async function loadChart() {
+        const response = await fetch('/api/scan-chart/')
+        const data = await response.json()
+      
+        chart.data.labels = data.labels
+        chart.data.datasets[0].data = data.values
+      
+        chart.update()
+      }
+      
+      loadChart()
+      
+      setInterval(loadChart, 5000)
+      
+      document.getElementById('scanTable').innerHTML = html
+      
+      let box = document.querySelector('.scan-box')
+      box.scrollTop = 0
+    </script>
+  </body>
+</html>
